@@ -134,7 +134,7 @@ module TypeProf::Core
     def get_instance_type(mod, type_args, changes, base_ty_env, base_ty)
       ty_env = base_ty_env.dup
       if base_ty.is_a?(Type::Instance)
-        base_ty.mod.type_params.zip(base_ty.args) do |(param, default_ty), arg|
+        base_ty.mod.type_params.to_a.zip(base_ty.args) do |(param, default_ty), arg|
           ty_env[param] = arg || (default_ty ? default_ty.covariant_vertex(self, changes, ty_env) : @untyped_arg)
         end
       elsif base_ty.is_a?(Type::Singleton)
@@ -142,7 +142,7 @@ module TypeProf::Core
           ty_env[param] = default_ty ? default_ty.covariant_vertex(self, changes, ty_env) : @untyped_arg
         end
       end
-      args = mod.type_params.zip(type_args).map do |(param, default_ty), arg|
+      args = mod.type_params.to_a.zip(type_args).map do |(param, default_ty), arg|
         if changes
           (arg || default_ty)&.covariant_vertex(self, changes, ty_env) || @untyped_arg
         else
@@ -352,6 +352,13 @@ module TypeProf::Core
     def column_offsets_for(prism_location)
       if @position_encoding == Encoding::UTF_8
         [prism_location.start_column, prism_location.end_column]
+      elsif RUBY_ENGINE == "spinel"
+        # Spinel's String#encode has no UTF-16/32 transcoder: count the code
+        # units of the UTF-8 text from the line start instead
+        [
+          code_units_from_line_start(prism_location.start_offset, prism_location.start_column),
+          code_units_from_line_start(prism_location.end_offset, prism_location.end_column),
+        ]
       else
         cache = code_units_cache
         [
@@ -362,6 +369,18 @@ module TypeProf::Core
     end
 
     private
+
+    def code_units_from_line_start(byte_offset, byte_column)
+      text = @prism_source.source.byteslice(byte_offset - byte_column, byte_column)
+      text = text.dup.force_encoding(Encoding::UTF_8)
+      if @position_encoding == Encoding::UTF_16LE
+        n = 0
+        text.each_char {|c| n += c.ord > 0xFFFF ? 2 : 1 }
+        n
+      else
+        text.length
+      end
+    end
 
     def code_units_cache
       @code_units_cache ||= @prism_source&.code_units_cache(@position_encoding)

@@ -130,7 +130,9 @@ module TypeProf::Core
         state = :left
         j = nil
         rights_size = rights ? rights.size : 0
-        @elems.each_with_index do |elem, i|
+        i = 0
+        while i < @elems.size
+          elem = @elems[i]
           case state
           when :left
             if i < lefts.size
@@ -138,7 +140,7 @@ module TypeProf::Core
             else
               break unless rest_elem
               state = :rest
-              redo
+              next
             end
           when :rest
             if @elems.size - i > rights_size
@@ -146,11 +148,12 @@ module TypeProf::Core
             else
               state = :right
               j = i
-              redo
+              next
             end
           when :right
             edges << [elem, rights[i - j]]
           end
+          i += 1
         end
         edges
       end

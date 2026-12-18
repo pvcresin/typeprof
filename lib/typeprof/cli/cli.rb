@@ -92,6 +92,7 @@ module TypeProf::CLI
 
     def setup_rbs_collection(path)
       return nil if path == :no
+      return nil if RUBY_ENGINE == "spinel"
 
       unless path
         path = RBS::Collection::Config::PATH.exist? ? RBS::Collection::Config::PATH.to_s : nil
@@ -173,7 +174,7 @@ module TypeProf::CLI
     end
 
     def set_profiler
-      if @cli_options[:stackprof]
+      if @cli_options[:stackprof] && RUBY_ENGINE != "spinel"
         require "stackprof"
         out = "typeprof-stackprof-#{ @cli_options[:stackprof] }.dump"
         StackProf.start(mode: @cli_options[:stackprof], out: out, raw: true)

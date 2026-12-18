@@ -201,6 +201,14 @@ module TypeProf::Core
         end
       end
 
+      def collect_diagnostics(genv, acc)
+        @diagnostics.each {|diag| acc << diag }
+        each_subnode do |subnode|
+          subnode.collect_diagnostics(genv, acc)
+        end
+        acc
+      end
+
       def get_vertexes(vtxs)
         return if @reused
         @changes.boxes.each_value do |box|
@@ -255,10 +263,10 @@ module TypeProf::Core
 
       def each_diagnostic(genv, &blk)
         return super if @ignore_ranges.empty?
-        super(genv) do |diag|
+        collect_diagnostics(genv, []).each do |diag|
           line = diag.code_range&.first&.lineno
           next if line && @ignore_ranges.any? { |r| r.cover?(line) }
-          blk.call(diag)
+          yield diag
         end
       end
 

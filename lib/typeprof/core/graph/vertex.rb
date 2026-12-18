@@ -22,7 +22,7 @@ module TypeProf::Core
     end
 
     def show
-      Fiber[:show_rec] ||= Set.empty
+      Fiber[:show_rec] = Set.empty unless Fiber[:show_rec]
       if Fiber[:show_rec].include?(self)
         "untyped"
       else
@@ -102,7 +102,7 @@ module TypeProf::Core
     end
 
     def show
-      Fiber[:show_rec] ||= Set.empty
+      Fiber[:show_rec] = Set.empty unless Fiber[:show_rec]
       if Fiber[:show_rec].include?(self)
         "...(recursive)..."
       else

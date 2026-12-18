@@ -13,6 +13,7 @@ module TypeProf::Core
     end
 
     def load_rbs_declarations(rbs_collection)
+      return load_core_rbs_declarations_without_loader if RUBY_ENGINE == "spinel"
       if rbs_collection
         loader = RBS::EnvironmentLoader.new
         loader.add_collection(rbs_collection)
@@ -22,6 +23,29 @@ module TypeProf::Core
         loader = RBS::EnvironmentLoader.new
         $raw_rbs_env = RBS::Environment.from_loader(loader)
       end
+    end
+
+    # RBS::EnvironmentLoader pulls in rbs's collection and repository
+    # machinery; reading the core signatures directly keeps them out.
+    CoreRBSDeclarations = Struct.new(:declarations)
+
+    def load_core_rbs_declarations_without_loader
+      root = ENV["TYPEPROF_RBS_ROOT"] || raise("TYPEPROF_RBS_ROOT is not set")
+      paths = rbs_files_under(File.join(root, "core"))
+      paths.concat(rbs_files_under(File.join(root, "stdlib", "stringio", "0")))
+      decls = []
+      paths.each do |path|
+        buffer = RBS::Buffer.new(name: path, content: File.read(path, encoding: "UTF-8"))
+        _, _, file_decls = RBS::Parser.parse_signature(buffer)
+        decls.concat(file_decls)
+      end
+      CoreRBSDeclarations.new(decls)
+    end
+
+    def rbs_files_under(dir)
+      Dir.glob(File.join(dir, "**", "*.rbs")).reject do |path|
+        path.delete_prefix(dir).split("/")[0..-2].any? { |seg| seg.start_with?("_") }
+      end.sort
     end
 
     attr_reader :genv
@@ -605,6 +629,7 @@ module TypeProf::Core
         end
       rescue => e
         output.puts "# error: #{ file }"
+        $stderr.puts e.backtrace.join("\n") if ENV["TYPEPROF_DEBUG_BACKTRACE"] && e.backtrace
         raise e
       end
       if @options[:display_indicator]

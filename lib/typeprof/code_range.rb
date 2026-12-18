@@ -66,7 +66,6 @@ module TypeProf
         pos1 = CodePosition.new(*node.start_loc)
         pos2 = CodePosition.new(*node.end_loc)
       else
-        p node.class.ancestors
         raise "unknown type: #{ node.class }"
       end
       new(pos1, pos2)

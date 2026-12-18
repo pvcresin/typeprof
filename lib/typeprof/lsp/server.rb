@@ -17,12 +17,13 @@ module TypeProf::LSP
       reader = Reader.new($stdin)
       writer = Writer.new($stdout)
       # pipe all builtin print output to stderr to avoid conflicting with lsp
-      $stdout = $stderr
+      $stdout = $stderr unless RUBY_ENGINE == "spinel"
       new(core_options, reader, writer).run
     end
 
     def self.start_socket(core_options, port = 0)
-      Socket.tcp_server_sockets("localhost", port) do |servs|
+      servs = Socket.tcp_server_sockets("localhost", port)
+      begin
         serv = servs[0].local_address
         $stdout << JSON.generate({
           host: serv.ip_address,
@@ -31,7 +32,7 @@ module TypeProf::LSP
         })
         $stdout.flush
 
-        $stdout = $stderr
+        $stdout = $stderr unless RUBY_ENGINE == "spinel"
 
         Socket.accept_loop(servs) do |sock|
           sock.set_encoding("UTF-8")
@@ -44,6 +45,8 @@ module TypeProf::LSP
           end
           exit
         end
+      ensure
+        servs.each(&:close)
       end
     end
 

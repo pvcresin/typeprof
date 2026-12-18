@@ -783,7 +783,7 @@ module TypeProf::Core
         ty = Type::Instance.new(genv, mod, type_params)
         param_map0 = Type.default_param_map(genv, ty)
         if ty.is_a?(Type::Instance)
-          ty.mod.type_params.zip(ty.args) do |(name, _default_ty), arg|
+          ty.mod.type_params.to_a.zip(ty.args) do |(name, _default_ty), arg|
             param_map0[name] = arg
           end
         end
@@ -983,7 +983,7 @@ module TypeProf::Core
             # TODO: add_depended_method_entity for types used to resolve overloads
             ty_env = Type.default_param_map(genv, orig_ty)
             if ty.is_a?(Type::Instance)
-              ty.mod.type_params.zip(ty.args) do |(param, default_ty), arg|
+              ty.mod.type_params.to_a.zip(ty.args) do |(param, default_ty), arg|
                 ty_env[param] = arg || (default_ty ? default_ty.covariant_vertex(genv, changes, ty_env) : genv.untyped_arg)
               end
             end
