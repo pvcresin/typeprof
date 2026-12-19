@@ -4,6 +4,7 @@ module TypeProf::Core
       @type_table = {}
 
       @static_eval_queue = []
+      @static_eval_queue_set = Set.empty
 
       @run_queue = []
       @run_queue_set = Set.empty
@@ -164,12 +165,20 @@ module TypeProf::Core
     end
 
     def add_static_eval_queue(change_type, arg)
+      case change_type
+      when :static_read_changed, :parent_modules_changed
+        # The handlers look at the latest state when they are dequeued, so an
+        # entry that is still pending does not need to be queued again
+        return if @static_eval_queue_set.include?(arg)
+        @static_eval_queue_set << arg
+      end
       @static_eval_queue << [change_type, arg]
     end
 
     def define_all
       until @static_eval_queue.empty?
         change_type, arg = @static_eval_queue.shift
+        @static_eval_queue_set.delete(arg) unless change_type == :inner_modules_changed
         case change_type
         when :inner_modules_changed
           arg[0].on_inner_modules_changed(self, arg[1])
